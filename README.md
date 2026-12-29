@@ -1,15 +1,22 @@
 # USB Keynote
 
-在 Linux 的一个 Chrome 窗口中放映本地单文件 HTML，同时保留一块独立的 Android 竖屏镜像区。首屏占满画布，后续页面为左侧 484 × 1080、右侧 1436 × 1080。整张 1920 × 1080 画布等比居中。投影比例不符时会留黑边，手机图像也按原比例显示。
+在 Windows 11 或 Linux 的一个浏览器窗口中放映本地单文件 HTML，同时保留一块独立的 Android 竖屏镜像区。首屏占满画布，后续页面为左侧 484 × 1080、右侧 1436 × 1080。整张 1920 × 1080 画布等比居中。投影比例不符时会留黑边，手机图像也按原比例显示。
 
 只有三张校准页随工具提供。实际演示稿单独保管，放在仓库以外。仅打开信任的兼容稿件。
+
+## 在 Windows 11 上开始
+
+1. 下载 [Windows 压缩包](https://github.com/Yanghao-Sun/usb-keynote/releases/download/v1.1.0/USB-Keynote-Windows.zip)，在本地文件夹中选择“全部解压”。双击 **START.cmd**。启动器会核对文件，优先使用 Chrome，其次使用 Edge。不需要 Git、Node.js、Python 或管理员权限。如有脚本限制，直接用 Chrome 或 Edge 打开解压后的 **projector.html**，无需修改系统策略。
+2. 空播放器按 **O** 选择可信的本地离线稿件。已经预装稿件的副本会直接显示封面。按 **D** 自检浏览器的 WebUSB、H.264 支持和屏幕尺寸，不连接设备。也可在命令提示符运行 `START.cmd --check` 校验文件和浏览器路径。
+3. 用 **Win + P** 选择“扩展”，在笔记本屏幕按 **U** 选 USB 手机。确认授权后，用 **Win + Shift + ← / →** 将窗口移到投影屏。按 **F** 进入全屏，再按 **V** 允许展示。按 **B** 可随时遮挡。没有手机可直接按 F 开讲。
+4. 如果找不到手机，检查 USB 数据线、[厂商的 Android USB 驱动](https://developer.android.com/studio/run/oem-usb)、调试授权和其他投屏程序占用。Windows 下 Chrome 的 WebUSB 需要可用的 [WinUSB 接口](https://developer.chrome.com/docs/capabilities/build-for-webusb)。自检通过仍需实测真机。不自动更换驱动，也不强行停止其他程序。
 
 ## 在 Linux 上开始
 
 安装有桌面版 Google Chrome、Git、Python 3 和 Bash 即可。预构建文件包含所需依赖，演示时不用联网。无需运行本地网站、安装浏览器扩展或启动 ADB 服务。
 
 ```bash
-git clone --depth 1 --branch v1.0.0 https://github.com/Yanghao-Sun/usb-keynote.git
+git clone --depth 1 --branch v1.1.0 https://github.com/Yanghao-Sun/usb-keynote.git
 cd usb-keynote
 ./present --check
 ./present
@@ -58,6 +65,6 @@ python3 local.py /path/to/guest/index.html ~/offline-show.html
 
 ## 复现与测试
 
-使用现代 Node.js、npm 和 curl 执行 `npm ci --ignore-scripts`、`npm run build` 和 `npm test`。构建会下载并校验 [scrcpy-server v3.3.3](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.3) 的固定 SHA-256。运行时不再下载。第三方组件来自 [scrcpy](https://github.com/Genymobile/scrcpy) 和 [Tango / ya-webadb](https://github.com/yume-chan/ya-webadb)，许可随单文件分发。
+使用 Node.js 24、npm 和 curl 执行 `npm ci --ignore-scripts`、`npm run build` 和 `npm test`。构建会下载并校验 [scrcpy-server v3.3.3](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.3) 的固定 SHA-256。运行时不再下载。第三方组件来自 [scrcpy](https://github.com/Genymobile/scrcpy) 和 [Tango / ya-webadb](https://github.com/yume-chan/ya-webadb)，许可随单文件分发。
 
-可选浏览器测试需要 Chrome、FFmpeg（libx264）和 puppeteer-core。使用 `CHROME=/path/to/chrome node tests/smoke.cjs` 运行，或追加可信单文件稿件路径。测试安装的是进程内虚拟 USB 设备，使用合成色块，既不选择真实设备也不生成录屏。
+可选浏览器测试需要 Chrome 或 Edge 和开发依赖 puppeteer-core。使用 `CHROME=/path/to/chrome node tests/smoke.cjs` 运行，或追加可信单文件稿件路径。测试安装的是进程内虚拟 USB 设备，使用合成色块，既不选择真实设备也不生成录屏。

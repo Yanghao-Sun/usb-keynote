@@ -44,6 +44,19 @@ function video(frame) {
     paint.drawImage(frame,0,0,w,h);
     screen.hidden=false;
 }
+// A local capability check only. Never open a picker or enumerate devices.
+async function diagnostic() {
+    const usb=location.protocol==='file:' && isSecureContext &&
+        typeof navigator.usb?.requestDevice==='function';
+    let avc=false;
+    try {
+        avc=!!(await VideoDecoder.isConfigSupported({codec:'avc1.42E01F', optimizeForLatency:true})).supported;
+    } catch {}
+    if (document.fullscreenElement) return;
+    const resolution=Math.round(window.screen.width*devicePixelRatio)+' × '+Math.round(window.screen.height*devicePixelRatio);
+    notify('屏幕约 '+resolution+'　·　WebUSB '+(usb?'可用':'不可用')+'　·　H.264 '+(avc?'可用':'不可用')+
+        (usb&&avc?'　·　按 U 实测手机':'　·　仍可手动翻页'));
+}
 function disconnect() {
     mask();
     received=0;
@@ -55,7 +68,7 @@ function connect() {
     if (end || opening) return;
     mask();
     if (typeof globalThis.openMirror!=='function' || !navigator.usb || !globalThis.VideoDecoder || location.protocol!=='file:') {
-        say('需要支持 WebUSB 和 H.264 的 Chrome');
+        say('需要支持 WebUSB 和 H.264 的桌面 Chrome 或 Edge');
         return;
     }
     end=globalThis.openMirror(video,say,disconnect);
@@ -125,7 +138,7 @@ picker.onchange=async()=>{
     finally { picker.value=''; }
 };
 addEventListener('keydown',e=>{
-    const key=/^Key[BFLORUVX]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
+    const key=/^Key[BDFLORUVX]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
     if (e.code==='KeyB' || key==='b' || e.key==='Escape') {
         mask(); resetDigits(); return;
     }
@@ -156,6 +169,7 @@ addEventListener('keydown',e=>{
         if (!armed) erase();
         return;
     }
+    if (key==='d' && !document.fullscreenElement) {diagnostic();return;}
     if (key==='u' && !document.fullscreenElement) {connect();return;}
     if (key==='o' && !document.fullscreenElement && !opening) {mask();picker.click();return;}
     let action;

@@ -1,18 +1,16 @@
 const assert=require('node:assert/strict');
-const {execFileSync}=require('node:child_process');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const puppeteer=require('puppeteer-core');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-function color(size) {
-    const h264=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=0x23cc90:size='+size,
-        '-frames:v','1','-pix_fmt','yuv420p','-vcodec','libx264','-tune','zerolatency','-f','h264','-']);
-    let index=h264.indexOf(Buffer.from([0,0,1,6]));
-    if(index<0) index=h264.indexOf(Buffer.from([0,0,1,101]));
-    assert(index>0);
-    return {sps:[...h264.subarray(0,index)],idr:[...h264.subarray(index)]};
+// Single synthetic solid teal frames (FFmpeg color=0x23cc90, libx264,
+// yuv420p, SEI removed). No USB hardware or video file needed on the test host.
+function color(sps,idr) {
+    return {sps:[...Buffer.from(sps,'base64')],idr:[...Buffer.from(idr,'base64')]};
 }
+const tall=color('AAAAAWdkAAyssgSFNgIgAAADACAAAAZR4oVJAAAAAWjrw8siwA==','AAABZYiEBL/+6Mn8yx6lP87os25tOOYR6OmHV6jlHyI/EpT1s2L5enqFGYiidYABBAHOVnT4vyOAABxR');
+const wide=color('AAAAAWdkAAyssgKCdgIgAAADACAAAAZR4oVJAAAAAWjrw8siwA==','AAABZYiEBL/+6Mn8yx6lP87os25tOOYR6OmHV6jlHyG0Yi8oiGAAMBFFCR4bZEReqdgcgAABEwf8cWymZiE=');
 (async()=>{
     const chrome=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',
         headless:!process.env.HEADED,args:['--disable-background-networking']});
@@ -31,10 +29,13 @@ function color(size) {
     const armed=async()=>{await key('v');await visible();};
     const ready=async()=>{await key('u');await wait(()=>document.querySelector('#status').textContent.startsWith('USB '));};
     try {
-        await page.evaluateOnNewDocument(require('./virtual-usb.cjs'),{tall:color('144x320'),wide:color('320x144')});
+        await page.evaluateOnNewDocument(require('./virtual-usb.cjs'),{tall,wide});
         await page.setViewport({width:1920,height:1080});
         await page.goto(pathToFileURL(path.resolve(__dirname,'../projector.html')).href);
         await at(1);
+        await key('d');
+        await wait(()=>document.querySelector('#message').textContent.includes('H.264 可用'));
+        assert.equal(await page.evaluate(()=>testUSB.selected),0);
         if (process.argv[2]) {
             const picker=await page.$('#open');
             await picker.uploadFile(path.resolve(process.argv[2]));

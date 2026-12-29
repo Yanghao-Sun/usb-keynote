@@ -80,7 +80,7 @@ function connect(onFrame, status, ended) {
     const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
     async function run() {
         if (!manager || !globalThis.VideoDecoder || location.protocol !== 'file:') {
-            status('请用本地 Chrome 打开，需 WebUSB 和 H.264 支持');
+            status('请在桌面 Chrome 或 Edge 打开本地文件，需 WebUSB 和 H.264 支持');
             return stop();
         }
         status('选择 USB 手机');
@@ -122,7 +122,7 @@ function connect(onFrame, status, ended) {
     }
     run().catch(()=>{
         if (!stopped) {
-            status(!raw?'未选择设备':!adb?'USB 不可用，请检查授权、udev 和 ADB 占用':'视频不可用，请检查编码支持或重新连接');
+            status(!raw?'未选择设备':!adb?'USB 不可用，请检查调试授权、USB 驱动与 ADB 占用':'视频不可用，请检查编码支持或重新连接');
             stop();
         }
     });

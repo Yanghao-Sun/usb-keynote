@@ -21,7 +21,7 @@ kbd{display:inline-block;font:600 13px/1.45 system-ui;min-width:23px;text-align:
 :fullscreen #setup,:fullscreen #message{display:none!important}
 </style></head><body>
 <main><aside><canvas width="1" height="1" hidden></canvas></aside></main>
-<div id="setup"><div id="keys"><span><kbd>O</kbd>打开稿件</span><span><kbd>U</kbd>连接 USB</span><span><kbd>F</kbd>全屏</span><span><kbd>V</kbd>显示手机</span><span><kbd>B</kbd>遮挡</span><span><kbd>X</kbd>断开</span></div><span id="status" role="status">未连接</span><span id="count"></span></div>
+<div id="setup"><div id="keys"><span><kbd>O</kbd>打开稿件</span><span><kbd>D</kbd>检查环境</span><span><kbd>U</kbd>连接 USB</span><span><kbd>F</kbd>全屏</span><span><kbd>V</kbd>显示手机</span><span><kbd>B</kbd>遮挡</span><span><kbd>X</kbd>断开</span></div><span id="status" role="status">未连接</span><span id="count"></span></div>
 <div id="message" hidden></div><input type="file" id="open" accept=".html,.htm" hidden>
 <script type="application/octet-stream" id="preset"></script>
 <script>/*USB*/</script><script>/*MAIN*/</script>

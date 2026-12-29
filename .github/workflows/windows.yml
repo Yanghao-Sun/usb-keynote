@@ -1,0 +1,42 @@
+name: Windows projector check
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: npm test
+      - name: Verify Windows launcher and checksum guard
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'USB Keynote 试映'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item START.cmd, SHA256SUMS, projector.html -Destination $dir
+          Push-Location -LiteralPath $dir
+          & .\START.cmd --check
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher check failed' }
+          Add-Content -LiteralPath projector.html -Value 'changed'
+          $probe = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c START.cmd --check' -Wait -PassThru -WindowStyle Hidden
+          if ($probe.ExitCode -eq 0) { throw 'Corrupted file accepted' }
+          Pop-Location
+      - name: Chrome virtual USB, privacy and keyboard controls
+        shell: pwsh
+        run: |
+          $env:CHROME = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+          node tests/smoke.cjs
+      - name: Edge virtual USB, privacy and keyboard controls
+        shell: pwsh
+        run: |
+          $env:CHROME = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          node tests/smoke.cjs
