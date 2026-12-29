@@ -9,7 +9,8 @@ if /I "%~1"=="--check" set "KEYNOTE_CHECK=1"
   "$sum=Get-Content -LiteralPath (Join-Path $env:KEYNOTE_ROOT 'SHA256SUMS') -TotalCount 1;" ^
   "if ($sum -notmatch '^([0-9a-f]{64})  projector[.]html$') {throw 'Invalid checksum file'};" ^
   "$expected=$Matches[1];" ^
-  "if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -ne $expected) {throw 'File mismatch. Extract the original ZIP again.'};" ^
+  "$sha=[System.Security.Cryptography.SHA256]::Create(); try {$actual=[BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($file))).Replace('-','')} finally {$sha.Dispose()};" ^
+  "if ($actual -ne $expected) {throw 'File mismatch. Extract the original ZIP again.'};" ^
   "$roots=@($env:ProgramFiles,${env:ProgramFiles(x86)},$env:LOCALAPPDATA);" ^
   "$browser=$null; foreach($app in @('Google\Chrome\Application\chrome.exe','Microsoft\Edge\Application\msedge.exe')) {foreach($dir in $roots) {if($dir){$p=Join-Path $dir $app; if(Test-Path -LiteralPath $p -PathType Leaf){$browser=$p; break}}}; if($browser){break}};" ^
   "if(!$browser){throw 'Open projector.html in desktop Chrome or Edge.'};" ^

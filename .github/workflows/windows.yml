@@ -27,15 +27,17 @@ jobs:
           & .\START.cmd --check
           if ($LASTEXITCODE -ne 0) { throw 'Launcher check failed' }
           Add-Content -LiteralPath projector.html -Value 'changed'
-          $probe = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c START.cmd --check' -Wait -PassThru -WindowStyle Hidden
+          $probe = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c .\START.cmd --check' -Wait -PassThru -WindowStyle Hidden
           if ($probe.ExitCode -eq 0) { throw 'Corrupted file accepted' }
           Pop-Location
       - name: Chrome virtual USB, privacy and keyboard controls
+        if: '!cancelled()'
         shell: pwsh
         run: |
           $env:CHROME = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
           node tests/smoke.cjs
       - name: Edge virtual USB, privacy and keyboard controls
+        if: '!cancelled()'
         shell: pwsh
         run: |
           $env:CHROME = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
