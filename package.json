@@ -1,0 +1,14 @@
+{
+  "name": "usb-keynote",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"build":"node build.mjs", "test":"node --test tests/*.test.mjs"},
+  "dependencies": {
+    "@yume-chan/adb": "2.6.4",
+    "@yume-chan/adb-daemon-webusb": "2.3.2",
+    "@yume-chan/adb-scrcpy": "2.3.2",
+    "@yume-chan/scrcpy": "2.3.0"
+  },
+  "devDependencies": {"esbuild":"0.28.2"}
+}

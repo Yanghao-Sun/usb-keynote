@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>body{color:#f6f7fb;font-family:system-ui}#slide{background:radial-gradient(ellipse at 75% 20%,#203e5c,#071124);display:grid;place-items:center;box-shadow:inset 0 0 0 2px #85abbe66}
+section{text-align:center}h1{font-size:84px;font-weight:450;margin:24px 0}p{font-size:32px;color:#b9d2e1}b{font:500 24px monospace;letter-spacing:5px;color:#efc484}
+#rail{display:none}</style></head><body>
+<main id="stage" class="isTitle"><aside id="partner"></aside><div id="slide" data-page="1"></div></main>
+<nav id="rail"><button data-select="0"></button><button data-select="1"></button><button data-select="2"></button></nav>
+<script>
+let i=0;
+function show(n){
+ i=Math.min(2,Math.max(0,n));
+ document.querySelector('#stage').classList.toggle('isTitle',i===0);
+ const slide=document.querySelector('#slide');slide.dataset.page=i+1;
+ slide.innerHTML='<section><b>USB KEYNOTE　/　0'+(i+1)+'</b><h1>'+['屏幕校准','竖屏位置','独立翻页'][i]+'</h1><p>'+
+ ['1920 × 1080　·　方向键翻页，按 O 打开离线稿件','左侧 484 × 1080　·　右侧 1436 × 1080','Home 回首页　·　B 遮挡　·　V 恢复'][i]+'</p></section>';
+}
+document.querySelectorAll('button').forEach((b,n)=>b.onclick=()=>show(n));
+document.onkeydown=e=>{if(e.key==='ArrowLeft')show(i-1);if(e.key==='ArrowRight')show(i+1);if(e.key==='Home')show(0);if(e.key==='End')show(2)};
+show(0);
+</script></body></html>
