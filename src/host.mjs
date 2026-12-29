@@ -1,16 +1,33 @@
-import {adapt} from './adapter.mjs';
+import {adapt,extractSlides} from './adapter.mjs';
+import {staleMs} from './link.mjs';
+import {createStatus} from './monitor.mjs';
 
 const get = s => document.querySelector(s);
 const stage=get('main'), screen=get('canvas'), paint=screen.getContext('2d',{alpha:false});
-const status=get('#status'), count=get('#count'), notice=get('#message'), picker=get('#open');
+const count=get('#count'), notice=get('#message'), picker=get('#open');
 let deck=null, current=0, total=0, title=true, digits='', timer, notifying, opening=false;
-let end=null, armed=false, received=0, portrait=false, label='';
+let timedOut=false, session=null, armed=false, received=null, portrait=false, size='', phase='idle', since=0, failures=0;
+const display=createStatus(notify);
+function render() {
+    const t=now();
+    display.render({phase, elapsed:t-since, age:received===null?Infinity:t-received, failures,
+        timedOut, size, portrait, armed, visible:!screen.hidden, title, page:current, total,
+        focused:document.hasFocus(), fullscreen:!!document.fullscreenElement});
+}
+function transition(next) {
+    phase=next;
+    since=now();
+    render();
+}
 const now=()=>performance.now();
 function resize() {
-    stage.style.setProperty('--fit',Math.min(innerWidth/1920,innerHeight/1080));
+    const height=Math.max(1,innerHeight-get('#setup').offsetHeight);
+    stage.style.setProperty('--mid',height/2+'px');
+    stage.style.setProperty('--fit',Math.min(innerWidth/1920,height/1080));
 }
 resize();
 addEventListener('resize',resize);
+new ResizeObserver(resize).observe(get('#setup'));
 function notify(text) {
     notice.textContent=text;
     notice.hidden=false;
@@ -25,24 +42,26 @@ function mask() {
     armed=false;
     erase();
 }
-function say(text) {
-    if (label!==text) status.textContent=label=text;
-}
 function focusOK() {
     return document.fullscreenElement && !document.hidden && document.hasFocus();
 }
 function video(frame) {
     const w=frame.displayWidth,h=frame.displayHeight;
     const t=now();
-    if ((received && t-received>2200) || !focusOK()) mask();
+    const stale=received!==null && t-received>=staleMs;
+    const changed=phase!=='live' || portrait!==(w<h) || stale;
+    if (stale || !focusOK()) mask();
     received=t;
+    size=w+' × '+h;
     portrait=w<h;
-    if (!portrait) { mask(); say('请将手机转回竖屏'); return; }
-    say('USB 已连接 · 全屏后按 V 显示');
-    if (!armed || title) return;
-    if (screen.width!==w || screen.height!==h) {screen.width=w; screen.height=h;}
-    paint.drawImage(frame,0,0,w,h);
-    screen.hidden=false;
+    if (!portrait) mask();
+    if (armed && !title) {
+        if (screen.width!==w || screen.height!==h) {screen.width=w; screen.height=h;}
+        paint.drawImage(frame,0,0,w,h);
+        screen.hidden=false;
+    }
+    if (phase!=='live') {failures=0;transition('live');}
+    else if (changed) render();
 }
 // A local capability check only. Never open a picker or enumerate devices.
 async function diagnostic() {
@@ -57,42 +76,60 @@ async function diagnostic() {
     notify('屏幕约 '+resolution+'　·　WebUSB '+(usb?'可用':'不可用')+'　·　H.264 '+(avc?'可用':'不可用')+
         (usb&&avc?'　·　按 U 实测手机':'　·　仍可手动翻页'));
 }
-function disconnect() {
+function disconnect(reason,expired=false) {
     mask();
-    received=0;
+    timedOut=expired;
+    session=null;
+    received=null;
+    size='';
     portrait=false;
-    end=null;
-    if (!/不可用|超时|请用|未选择/.test(label)) say('未连接');
+    if (['frameError','startError','ended','decode'].includes(reason)) failures++;
+    else if (reason!=='stopped') failures=0;
+    transition(reason);
 }
 function connect() {
-    if (end || opening) return;
+    if (session || opening) return;
     mask();
     if (typeof globalThis.openMirror!=='function' || !navigator.usb || !globalThis.VideoDecoder || location.protocol!=='file:') {
-        say('需要支持 WebUSB 和 H.264 的桌面 Chrome 或 Edge');
-        return;
+        disconnect('unsupported'); return;
     }
-    end=globalThis.openMirror(video,say,disconnect);
+    timedOut=false;
+    const operation={};
+    session=operation;
+    try {
+        operation.cancel=globalThis.openMirror(
+            frame=>{if (session===operation) video(frame);},
+            next=>{
+                if (session!==operation || next==='live') return;
+                if (next==='closing') { mask(); received=null; }
+                transition(next);
+            },
+            (reason,expired)=>{if (session===operation) disconnect(reason,expired);}
+        );
+    } catch {if (session===operation) disconnect('openError');}
 }
 function shutdown() {
     mask();
-    end?.();
-    disconnect();
+    session?.cancel?.();
+    if (session || phase!=='stopped') disconnect('stopped');
 }
-addEventListener('blur',mask);
-addEventListener('pagehide',shutdown);
-document.addEventListener('visibilitychange',mask);
-document.addEventListener('fullscreenchange',()=>{mask();resize();notice.hidden=true;});
-screen.addEventListener('contextlost',mask);
+function refreshPrivacy() {mask();render();}
+addEventListener('blur',refreshPrivacy);
+addEventListener('focus',render);
+addEventListener('pagehide',()=>{shutdown();display.close();});
+document.addEventListener('visibilitychange',refreshPrivacy);
+document.addEventListener('fullscreenchange',()=>{refreshPrivacy();resize();notice.hidden=true;});
+screen.addEventListener('contextlost',()=>{shutdown();transition('context');});
 setInterval(()=>{
-    if (received && now()-received>2200) {
-        mask(); portrait=false; received=0; say('无新画面 · 恢复后须重新按 V');
-    }
+    if (received!==null && now()-received>=staleMs) mask();
+    render();
 },200);
+render();
 
 function resetDigits() { clearTimeout(timer); digits=''; }
 function load(html) {
     if (opening) return;
-    const prepared=adapt(html);
+    const prepared=adapt(extractSlides(html));
     opening=true;
     mask();
     resetDigits();
@@ -120,6 +157,7 @@ function load(html) {
         candidate.style.clipPath=title ? 'none' : 'inset(0 0 0 484px)';
         if (title) erase();
         count.textContent=current+' / '+total+'  ·  '+m.step;
+        render();
     }
     addEventListener('message',watch);
     candidate.srcdoc=prepared;
@@ -137,10 +175,17 @@ picker.onchange=async()=>{
     catch { notify('稿件结构不兼容，已拒绝导入'); }
     finally { picker.value=''; }
 };
+get('#setup').addEventListener('click',e=>{
+    const button=e.target.closest('button[data-key]');
+    if (button && !document.fullscreenElement) {
+        button.blur();
+        dispatchEvent(new KeyboardEvent('keydown',{key:button.dataset.key,cancelable:true}));
+    }
+});
 addEventListener('keydown',e=>{
-    const key=/^Key[BDFLORUVX]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
+    const key=/^Key[BDFLORSUVX]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
     if (e.code==='KeyB' || key==='b' || e.key==='Escape') {
-        mask(); resetDigits(); return;
+        refreshPrivacy(); resetDigits(); return;
     }
     if (e.altKey || e.ctrlKey || e.metaKey || (e.isComposing && !e.code.startsWith('Key'))) return;
     if (e.key==='Tab') {e.preventDefault(); return;}
@@ -165,10 +210,12 @@ addEventListener('keydown',e=>{
     }
     if (key==='x') {shutdown();return;}
     if (key==='v') {
-        armed=!!(focusOK() && end && portrait && received && now()-received<2200);
+        armed=!!(focusOK() && session && portrait && received!==null && now()-received<staleMs);
         if (!armed) erase();
+        render();
         return;
     }
+    if (key==='s' && !document.fullscreenElement) {display.toggle(); render();return;}
     if (key==='d' && !document.fullscreenElement) {diagnostic();return;}
     if (key==='u' && !document.fullscreenElement) {connect();return;}
     if (key==='o' && !document.fullscreenElement && !opening) {mask();picker.click();return;}

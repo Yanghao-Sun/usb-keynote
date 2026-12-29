@@ -4,9 +4,26 @@
 
 只有三张校准页随工具提供。实际演示稿单独保管，放在仓库以外。仅打开信任的兼容稿件。
 
+## 看连接状态
+
+**窗口下方直接显示下一步。** 双屏演示时，先在笔记本上按 **S** 打开独立的状态小窗。让小窗留在笔记本上，切回主窗口，移动主窗口到观众屏再按 F。小窗只显示进度、当前页、画面是否展示和收到新帧的时间，不含手机图像或设备名称。请用扩展桌面，复制屏幕时观众也能看到小窗。全屏放映不叠加状态文字。单屏需退出全屏查看，先遮住观众屏。
+
+| 状态 | 现在怎么做 |
+| --- | --- |
+| 正在打开 USB、传送组件或启动视频 | 等倒计时，无需反复按 U。按 X 可取消。 |
+| 等待手机授权 | 解锁手机并核对调试弹窗。12 秒后仍无弹窗，按 X 取消，再重插数据线、按 U。 |
+| USB 已连接 | 到达第一帧才显示这个状态。按 F 全屏，确认内容安全后按 V。首页仍隐藏手机。 |
+| 画面暂停 | 约 2.2 秒无新帧即遮挡。轻触手机，先等画面。恢复后手动按 V。 |
+| 10 秒没有新画面 | 退出全屏，按 X 停止，再按 U 重连。保留当前页。 |
+| USB 连接已断开 | 重新插好数据线，窗口模式按 U。 |
+| USB 接口不可用 | 检查其他投屏程序、ADB 占用和驱动，再按 U。 |
+| 连续两次未能启动视频 | 关闭并重新打开放映文件，再按 U。无需重启手机或电脑。 |
+
+**已有旧版现场包** 可先启动新版播放器，按 O 选择旧版目录里的 `projector.html`。新版只导入旧版内嵌的稿件，不执行旧播放器。导入只在本次窗口有效，原文件不会改写。两个窗口不要同时占用手机。
+
 ## 在 Windows 11 上开始
 
-1. 下载 [Windows 压缩包](https://github.com/Yanghao-Sun/usb-keynote/releases/download/v1.1.0/USB-Keynote-Windows.zip)，在本地文件夹中选择“全部解压”。双击 **START.cmd**。启动器会核对文件，优先使用 Chrome，其次使用 Edge。不需要 Git、Node.js、Python 或管理员权限。如有脚本限制，直接用 Chrome 或 Edge 打开解压后的 **projector.html**，无需修改系统策略。
+1. 下载 [Windows 压缩包](https://github.com/Yanghao-Sun/usb-keynote/releases/download/v1.2.0/USB-Keynote-Windows.zip)，在本地文件夹中选择“全部解压”。双击 **START.cmd**。启动器会核对文件，优先使用 Chrome，其次使用 Edge。不需要 Git、Node.js、Python 或管理员权限。如有脚本限制，直接用 Chrome 或 Edge 打开解压后的 **projector.html**，无需修改系统策略。
 2. 空播放器按 **O** 选择可信的本地离线稿件。已经预装稿件的副本会直接显示封面。按 **D** 自检浏览器的 WebUSB、H.264 支持和屏幕尺寸，不连接设备。也可在命令提示符运行 `START.cmd --check` 校验文件和浏览器路径。
 3. 用 **Win + P** 选择“扩展”，在笔记本屏幕按 **U** 选 USB 手机。确认授权后，用 **Win + Shift + ← / →** 将窗口移到投影屏。按 **F** 进入全屏，再按 **V** 允许展示。按 **B** 可随时遮挡。没有手机可直接按 F 开讲。
 4. 如果找不到手机，检查 USB 数据线、[厂商的 Android USB 驱动](https://developer.android.com/studio/run/oem-usb)、调试授权和其他投屏程序占用。Windows 下 Chrome 的 WebUSB 需要可用的 [WinUSB 接口](https://developer.chrome.com/docs/capabilities/build-for-webusb)。自检通过仍需实测真机。不自动更换驱动，也不强行停止其他程序。
@@ -16,7 +33,7 @@
 安装有桌面版 Google Chrome、Git、Python 3 和 Bash 即可。预构建文件包含所需依赖，演示时不用联网。无需运行本地网站、安装浏览器扩展或启动 ADB 服务。
 
 ```bash
-git clone --depth 1 --branch v1.1.0 https://github.com/Yanghao-Sun/usb-keynote.git
+git clone --depth 1 --branch v1.2.0 https://github.com/Yanghao-Sun/usb-keynote.git
 cd usb-keynote
 ./present --check
 ./present
@@ -45,6 +62,7 @@ python3 local.py /path/to/guest/index.html ~/offline-show.html
 | 页码 + Enter | 跳页，三秒内输入，超出页数无效 |
 | Home / End | 首页 / 末页 |
 | R / L | 向稿件发出本页重播 / 本地视觉效果切换键，取决于稿件支持 |
+| S | 窗口模式打开或关闭状态小窗 |
 | O / U | 窗口模式选稿 / 选 USB 手机 |
 | F / Esc | 全屏切换 / 退出全屏 |
 | **B** | 立即清空并遮挡手机，重复按仍遮挡 |
@@ -67,4 +85,4 @@ python3 local.py /path/to/guest/index.html ~/offline-show.html
 
 使用 Node.js 24、npm 和 curl 执行 `npm ci --ignore-scripts`、`npm run build` 和 `npm test`。构建会下载并校验 [scrcpy-server v3.3.3](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.3) 的固定 SHA-256。运行时不再下载。第三方组件来自 [scrcpy](https://github.com/Genymobile/scrcpy) 和 [Tango / ya-webadb](https://github.com/yume-chan/ya-webadb)，许可随单文件分发。
 
-可选浏览器测试需要 Chrome 或 Edge 和开发依赖 puppeteer-core。使用 `CHROME=/path/to/chrome node tests/smoke.cjs` 运行，或追加可信单文件稿件路径。测试安装的是进程内虚拟 USB 设备，使用合成色块，既不选择真实设备也不生成录屏。
+可选浏览器测试需要 Chrome 或 Edge 和开发依赖 puppeteer-core。使用 `CHROME=/path/to/chrome node tests/smoke.cjs` 运行，或追加可信单文件稿件路径。另运行 `CHROME=/path/to/chrome node tests/status-smoke.cjs` 验证超时、重连和独立状态小窗。测试安装的是进程内虚拟 USB 设备，使用合成色块，既不选择真实设备也不生成录屏。

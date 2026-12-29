@@ -1,5 +1,6 @@
 import {Adb, AdbDaemonTransport} from '@yume-chan/adb';
-import {AdbDaemonWebUsbDeviceManager} from '@yume-chan/adb-daemon-webusb';
+import {limits} from './link.mjs';
+import {AdbDaemonWebUsbDevice, AdbDaemonWebUsbDeviceManager} from '@yume-chan/adb-daemon-webusb';
 import {AdbScrcpyClient, AdbScrcpyOptions3_3_3} from '@yume-chan/adb-scrcpy';
 import {h264ParseConfiguration} from '@yume-chan/scrcpy';
 
@@ -63,69 +64,90 @@ export function decode(onFrame, onError) {
 // The only operations after authorization are staging and starting the
 // pinned scrcpy server, then reading its display stream over ADB via WebUSB.
 function connect(onFrame, status, ended) {
-    let raw, adb, client, decoder, stopped=false, timeout;
-    const verify = () => { if (stopped) throw Error('closed'); };
-    function stop() {
+    const manager=AdbDaemonWebUsbDeviceManager.BROWSER;
+    let raw, adb, client, decoder, stopped=false, draining=false, timeout, phase='choose';
+    const disconnected=e=>{ if (e.device===raw) stop('unplug'); };
+    const errorCode=()=>phase==='live'?'ended':phase+'Error';
+    function stop(reason='stopped', timedOut=false) {
         if (stopped) return;
         stopped=true;
         clearTimeout(timeout);
-        decoder?.close();
         navigator.usb?.removeEventListener('disconnect',disconnected);
+        // Mask now, before waiting for USB or a stalled subprocess to close.
+        ended(reason,timedOut);
+        decoder?.close();
         client?.close().catch(()=>{});
         adb?.close().catch(()=>{});
         raw?.close().catch(()=>{});
-        ended();
     }
-    const disconnected = e => { if (e.device === raw) stop(); };
-    const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
-    async function run() {
-        if (!manager || !globalThis.VideoDecoder || location.protocol !== 'file:') {
-            status('请在桌面 Chrome 或 Edge 打开本地文件，需 WebUSB 和 H.264 支持');
-            return stop();
+    function stage(name) {
+        if (stopped) throw Error('closed');
+        clearTimeout(timeout);
+        phase=name;
+        status(name);
+        if (limits[name]) {
+            timeout=setTimeout(()=>{ if (phase===name) stop(errorCode(),true); },limits[name]*1000);
         }
-        status('选择 USB 手机');
-        const device = await manager.requestDevice();
-        verify();
-        if (!device) { status('未连接'); return stop(); }
+    }
+    function channelClosed() {
+        // The USB disconnect event may arrive just after a failed read.
+        if (stopped || draining) return;
+        draining=true;
+        status('closing');
+        const reason=errorCode();
+        setTimeout(()=>stop(reason),120);
+    }
+    async function run() {
+        if (!manager || !globalThis.VideoDecoder || location.protocol!=='file:') return stop('unsupported');
+        stage('choose');
+        const device=await manager.requestDevice();
+        if (stopped) return;
+        if (!device) return stop('cancel');
         raw=device.raw;
         navigator.usb.addEventListener('disconnect',disconnected);
-        timeout=setTimeout(()=>{ status('连接超时，请重试'); stop(); },60000);
-        status('检查 USB 权限和占用');
+        stage('open');
         const connection=await device.connect();
         if (stopped) { await raw.close(); return; }
-        status('请在手机上允许本次 USB 调试');
+        stage('auth');
         const transport=await AdbDaemonTransport.authenticate({
             serial:device.serial, connection, credentialStore:ephemeralKey()
         });
         if (stopped) { await transport.close(); return; }
         adb=new Adb(transport);
-        adb.disconnected.then(stop,stop);
-        status('正在连接视频');
+        adb.disconnected.then(channelClosed,channelClosed);
+        stage('push');
         const id=(crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff).toString(16);
         const path='/data/local/tmp/usb-keynote-'+id+'.jar';
         const bytes=Uint8Array.from(atob(SERVER_PAYLOAD),c=>c.charCodeAt(0));
         await AdbScrcpyClient.pushServer(adb,new Blob([bytes]).stream(),path);
-        verify();
+        stage('start');
         client=await AdbScrcpyClient.start(adb,path,options(id));
         if (stopped) { await client.close(); return; }
-        client.exited.then(stop,stop);
-        client.output.pipeTo(new WritableStream({write(){}})).catch(stop);
+        client.exited.then(channelClosed,channelClosed);
+        client.output.pipeTo(new WritableStream({write(){}})).catch(channelClosed);
+        stage('frame');
         const {stream}=await client.videoStream;
-        verify();
+        if (stopped) return;
         decoder=decode(frame=>{
-            if (stopped) return;
-            clearTimeout(timeout);
+            if (stopped || draining) return;
+            if (phase!=='live') stage('live');
             onFrame(frame);
-        },stop);
-        await stream.pipeTo(new WritableStream({write:packet=>decoder.write(packet)}));
-        stop();
+        },()=>stop('decode'));
+        await stream.pipeTo(new WritableStream({write(packet){
+            if (stopped) return;
+            try { decoder.write(packet); }
+            catch { stop('decode'); }
+        }}));
+        channelClosed();
     }
-    run().catch(()=>{
-        if (!stopped) {
-            status(!raw?'未选择设备':!adb?'USB 不可用，请检查调试授权、USB 驱动与 ADB 占用':'视频不可用，请检查编码支持或重新连接');
-            stop();
-        }
+    run().catch(error=>{
+        if (stopped) return;
+        if (phase==='choose') return stop(error?.name==='NotFoundError'?'cancel':'denied');
+        if (phase==='open' && error instanceof AdbDaemonWebUsbDevice.DeviceBusyError) return stop('busy');
+        if (phase==='open' && ['SecurityError','NotAllowedError'].includes(error?.name)) return stop('denied');
+        if (phase==='live') return channelClosed();
+        stop(errorCode());
     });
-    return stop;
+    return ()=>stop('stopped');
 }
 globalThis.openMirror=connect;

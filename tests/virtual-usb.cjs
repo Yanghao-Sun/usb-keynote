@@ -15,6 +15,9 @@ module.exports = function installVirtualUsb(media) {
     const config={configurationValue:1,interfaces:[{interfaceNumber:0,alternates:[alt],alternate:alt}]};
     usb.requestDevice=async()=>{
         stats.selected++;
+        const mode=stats.mode;
+        if (mode==='cancel') throw new DOMException('synthetic','NotFoundError');
+        if (mode==='blocked') throw new DOMException('synthetic','SecurityError');
         const queue=[],waiting=[];
         let header=null,tick=0,interval,videoId;
         const push=b=>{
@@ -37,7 +40,7 @@ module.exports = function installVirtualUsb(media) {
             send('WRTE',videoId+100,videoId,buf);
         }
         function pump() {
-            if (stats.stalled) return;
+            if (stats.stalled || mode==='frameHold') return;
             const fixture=stats.landscape?media.wide:media.tall;
             frame(fixture.sps,1n<<63n);
             frame(fixture.idr,(1n<<62n)|BigInt(++tick*100000));
@@ -46,7 +49,7 @@ module.exports = function installVirtualUsb(media) {
         function accept(h,data) {
             const cmd=text(new Uint8Array(h.buffer,0,4)),id=h.getUint32(4,true);
             if(cmd==='CNXN') send('AUTH',1,0,new Uint8Array(20));
-            if(cmd==='AUTH' && id===3) {
+            if(cmd==='AUTH' && id===3 && mode!=='authHold') {
                 stats.auth++;
                 send('CNXN',0x01000001,262144,ascii('device::features=fixed_push_mkdir;'));
             }
@@ -54,7 +57,7 @@ module.exports = function installVirtualUsb(media) {
                 const service=text(data).replaceAll('\0','');
                 stats.services.push(service);
                 send('OKAY',id+100,id);
-                if (service.startsWith('localabstract:scrcpy_')) {
+                if (service.startsWith('localabstract:scrcpy_') && mode!=='startHold') {
                     videoId=id;
                     setTimeout(()=>{send('WRTE',id+100,id,Uint8Array.of(0,104,50,54,52,0,0,0,144,0,0,1,64));
                     pump();
@@ -63,14 +66,16 @@ module.exports = function installVirtualUsb(media) {
             }
             if (cmd==='WRTE') {
                 send('OKAY',id+100,id);
-                if (data.length>=8 && text(data.subarray(-8,-4))==='DONE')
+                if (mode!=='pushHold' && data.length>=8 && text(data.subarray(-8,-4))==='DONE')
                     send('WRTE',id+100,id,ascii('OKAY\0\0\0\0'));
             }
             if(cmd==='CLSE') send('CLSE',id+100,id);
         }
         const device={
             serialNumber:'synthetic',configurations:[config],configuration:config,
-            open:async()=>{},claimInterface:async()=>{},close:async()=>{clearInterval(interval);},
+            open:async()=>{if(mode==='openHold') await new Promise(()=>{});},
+            claimInterface:async()=>{if(mode==='busy') throw new DOMException('synthetic','NetworkError');},
+            close:async()=>{clearInterval(interval);},
             transferIn:()=>queue.length?Promise.resolve(queue.shift()):new Promise(r=>waiting.push(r)),
             transferOut:async(_,bytes)=>{
                 if (!bytes.length) return;

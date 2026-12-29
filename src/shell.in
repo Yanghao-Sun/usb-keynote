@@ -8,20 +8,77 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{width:100%;height:100%;background:#000;margin:0;overflow:hidden;font:15px system-ui,sans-serif;color:#ebf2fa}
-main{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;transform:translate(-50%,-50%) scale(var(--fit,0));isolation:isolate;background:#071124}
+main{position:absolute;left:50%;top:var(--mid,50%);width:1920px;height:1080px;transform-origin:center;transform:translate(-50%,-50%) scale(var(--fit,0));isolation:isolate;background:#071124}
 aside{position:absolute;inset:0 auto 0 0;width:484px;overflow:hidden;background:radial-gradient(ellipse at 20% 33%,#152e50,#091930 65%,#061125)}
 canvas{display:block;object-fit:contain;width:100%;height:100%;background:#050d1a}
 iframe{position:absolute;inset:0;width:1920px;height:1080px;border:0;pointer-events:none}
-#setup{position:fixed;inset:auto 0 0;background:#101821fa;border-top:1px solid #ffffff17;padding:11px 2vw;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
-#status{color:#ffd8a0;font-size:14px}
-#keys{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
-kbd{display:inline-block;font:600 13px/1.45 system-ui;min-width:23px;text-align:center;border:1px solid #485369;border-radius:5px;background:#1f2939;color:white;margin-right:5px}
+#setup{position:fixed;inset:auto 0 0;background:#101c2e;border-top:1px solid #344459;color:#e5efff}
+#bar,#tools,#keys,.signal,.meter,.readings,.monitorHeader{display:flex;align-items:center}
+#bar,#tools{padding:13px clamp(15px,2.5vw,40px);justify-content:space-between;gap:12px}
+#tools{padding-block:8px;border-top:1px solid #27374e;background:#0b1525;color:#c8d5e7}
+#bar{min-height:86px}
+#bar .signal{flex:1}
+.signal{gap:16px;min-width:0}
+#keys{flex-wrap:wrap;gap:5px 18px}
+button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;border-radius:7px;padding:4px;white-space:nowrap;font-size:14px}
+button:hover{background:#ffffff12;color:#fff}
+button:focus-visible{outline:2px solid #87cdff;outline-offset:1px}
+button:disabled{opacity:.45;cursor:default}
+#primary{background:#e6f0ff;color:#10233b;padding:10px 17px;font-size:15px;font-weight:600}
+#primary:hover{background:white}
+#primary kbd{background:#d3e3f7;border-color:#b1c6e1;color:#10233b}
+kbd{display:inline-block;font:600 13px/1.45 system-ui;min-width:23px;text-align:center;border:1px solid #485369;border-radius:5px;background:#1f2939;color:white;margin-right:6px}
+#count,.meter,.readings{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+.info{--accent:#91aacc}
+[data-tone=ready]{--accent:#65dfb4}
+[data-tone=waiting]{--accent:#ffcd83}
+[data-tone=error]{--accent:#ff9c86}
+.dot{flex:0 0 11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 12%,transparent)}
+.state{font-size:19px;font-weight:600;letter-spacing:.02em}
+.action{font-size:15px;color:#b9cce4;line-height:1.55;margin-top:3px}
+.meter{gap:9px;color:var(--accent);font-size:14px}
+#bar .meter{margin:0 16px}
+.eta{font-size:18px;font-weight:600;color:var(--accent)}
+.readings{color:#a6bcd8;gap:12px;justify-content:space-between}
+body.monitor{background:#0e1a2c;overflow:auto;display:flex;flex-direction:column;padding:22px 24px 18px;height:auto;min-height:100%}
+.monitorHeader{justify-content:space-between;gap:10px;font-size:14px;color:#b9cce4;letter-spacing:.04em;border-bottom:1px solid #283c54;padding-bottom:15px}
+.monitor .signal{margin:24px 4px 0}
+.monitor .state{font-size:clamp(21px,5.7vw,27px);color:var(--accent)}
+.monitor .action{font-size:18px;min-height:58px;color:#f4f8ff;margin:13px 0 18px}
+.monitor .meter{justify-content:space-between;font-size:15px;min-height:29px}
+.progress{display:flex;gap:6px;margin:10px 0 18px}
+.progress i{height:4px;background:#293e57;border-radius:4px;flex:1}
+.progress i.filled{background:var(--accent)}
+.monitor .readings{margin-top:auto;padding-top:16px;border-top:1px solid #283c54;flex-wrap:wrap}
+@media(max-width:780px){#bar,#tools{flex-wrap:wrap}#bar .meter{margin:0}.action{font-size:14px}#bar .signal{flex-basis:100%}#keys{gap:2px 6px}}
 #message{max-width:90vw;position:absolute;inset:24px auto auto 50%;transform:translateX(-50%);background:#0e2036;border:1px solid #516583;border-radius:10px;color:#f4f8fe;letter-spacing:.025em;padding:12px 20px}
 :fullscreen,:fullscreen *{cursor:none!important}
 :fullscreen #setup,:fullscreen #message{display:none!important}
 </style></head><body>
 <main><aside><canvas width="1" height="1" hidden></canvas></aside></main>
-<div id="setup"><div id="keys"><span><kbd>O</kbd>打开稿件</span><span><kbd>D</kbd>检查环境</span><span><kbd>U</kbd>连接 USB</span><span><kbd>F</kbd>全屏</span><span><kbd>V</kbd>显示手机</span><span><kbd>B</kbd>遮挡</span><span><kbd>X</kbd>断开</span></div><span id="status" role="status">未连接</span><span id="count"></span></div>
+<div id="setup">
+  <div id="bar" class="info">
+    <div class="signal"><i class="dot"></i><div role="status" aria-live="polite"><div class="state" id="status">未连接手机</div><div class="action"></div></div></div>
+    <div class="meter"><span class="progressText"></span><span class="eta"></span></div>
+    <button id="primary" data-key="u"><kbd>U</kbd>连接手机</button>
+  </div>
+  <div id="tools"><div id="keys">
+    <button data-key="s"><kbd>S</kbd>状态小窗</button>
+    <button data-key="d"><kbd>D</kbd>检查环境</button>
+    <button data-key="o"><kbd>O</kbd>打开稿件</button>
+    <button data-key="f"><kbd>F</kbd>全屏</button>
+    <span><kbd>V</kbd>显示手机</span><span><kbd>B</kbd>遮挡</span>
+    <button data-key="x"><kbd>X</kbd>断开</button>
+  </div><span id="count"></span></div>
+</div>
+<template id="monitor">
+  <div class="monitorHeader"><span>手机投屏</span><span class="location"></span></div>
+  <div class="signal"><i class="dot"></i><div role="status" class="state"></div></div>
+  <div class="action"></div>
+  <div class="meter"><span class="progressText"></span><span class="eta"></span></div>
+  <div class="progress"><i></i><i></i><i></i><i></i></div>
+  <div class="readings"><span class="mode"></span><span class="freshness"></span></div>
+</template>
 <div id="message" hidden></div><input type="file" id="open" accept=".html,.htm" hidden>
 <script type="application/octet-stream" id="preset"></script>
 <script>/*USB*/</script><script>/*MAIN*/</script>

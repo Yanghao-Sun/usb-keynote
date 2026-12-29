@@ -36,9 +36,13 @@ jobs:
         run: |
           $env:CHROME = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
           node tests/smoke.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Projection smoke failed' }
+          node tests/status-smoke.cjs
       - name: Edge virtual USB, privacy and keyboard controls
         if: '!cancelled()'
         shell: pwsh
         run: |
           $env:CHROME = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
           node tests/smoke.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Projection smoke failed' }
+          node tests/status-smoke.cjs

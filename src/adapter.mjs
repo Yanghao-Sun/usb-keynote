@@ -54,3 +54,15 @@ export function adapt(html) {
         .replace(/<body\s*>/i, '<body class="theater">')
         .replace('</body>', () => '<script>('+bridge.toString()+')()<\/script></body>');
 }
+
+// Import a prior portable player locally. Only decode its inert deck payload.
+// The old player, its connection code and any host markup are never executed.
+export function extractSlides(html) {
+    const marker='<script type="application/octet-stream" id="preset">';
+    const start=html.indexOf(marker);
+    if (start<0) return html;
+    const end=html.indexOf('</script>',start+marker.length);
+    if (end<=start+marker.length) throw Error('no local deck');
+    const raw=atob(html.slice(start+marker.length,end));
+    return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(raw,c=>c.charCodeAt(0)));
+}
